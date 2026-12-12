@@ -41,5 +41,3 @@ source "Documentation/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)Kconfig.ext"
 
 source "kernel/sched/walt/Kconfig"
-
-source "drivers/oplus_inject/Kconfig"
