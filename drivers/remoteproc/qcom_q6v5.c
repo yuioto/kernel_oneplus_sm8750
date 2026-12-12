@@ -39,9 +39,9 @@
 #define Q6V5_LOAD_STATE_MSG_LEN	64
 #define Q6V5_PANIC_DELAY_MS	200
 
+#define REMOTEPROC_ADSP "remoteproc-adsp"
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
 #include <soc/oplus/system/oplus_mm_kevent_fb.h>
-#define REMOTEPROC_ADSP "remoteproc-adsp"
 #endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_TRACE_SENSOR)
 #include <soc/oplus/system/oplus_trace_sensor.h>
@@ -66,7 +66,13 @@ static struct workqueue_struct *crash_report_workqueue = NULL;
 #define MAX_SSR_DEFAULT_REASON_LEN 16
 #define REMOTEPROC_MSS "remoteproc-mss"
 extern bool SKIP_GENERATE_RAMDUMP;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_RECORD_MDMRST)
 extern void mdmreason_set(char * buf);
+#else
+static inline void mdmreason_set(char *buf)
+{
+}
+#endif
 #endif
 
 #ifdef OPLUS_FEATURE_MODEM_MINIDUMP
