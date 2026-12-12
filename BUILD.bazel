@@ -596,6 +596,8 @@ _DB845C_MODULE_OUTS = [
     "sound/soc/qcom/snd-soc-qcom-sdw.ko",
     "sound/soc/qcom/snd-soc-sdm845.ko",
     "sound/soc/qcom/snd-soc-sm8250.ko",
+    "kernel/oplus_cpu/thermal/horae_shell_temp.ko",
+    "kernel/oplus_cpu/waker_identify/oplus_bsp_waker_identify.ko",
 ]
 
 _DB845C_WATCHDOG_MODULE_OUTS = [
@@ -749,6 +751,7 @@ _ROCKPI4_MODULE_OUTS = [
     "drivers/usb/host/ohci-hcd.ko",
     "drivers/usb/host/ohci-platform.ko",
     "net/core/failover.ko",
+    "kernel/oplus_cpu/waker_identify/oplus_bsp_waker_identify.ko",
 ]
 
 _ROCKPI4_WATCHDOG_MODULE_OUTS = [
@@ -1075,6 +1078,26 @@ ddk_headers(
     visibility = ["//visibility:public"],
 )
 
+# oplus modules depend on ack need headers add here
+# globs() for all architectures
+filegroup(
+    name = "all_headers_allowlist_common_globs_oplus",
+    srcs = glob([
+        "kernel/**/*.h",
+        "fs/**/*.h",
+        "**/**/*.h",
+        "scripts/dtc/libfdt/*.h",
+        "mm/*.h",
+    ]),
+    visibility = ["//visibility:private"],
+)
+# oplus modules depend on ack need directory add here
+linux_includes_oplus = [
+    "fs/proc",
+    "mm",
+    ".",
+]
+
 ddk_headers_archive(
     name = "kernel_x86_64_ddk_headers_archive",
     srcs = [
@@ -1119,12 +1142,14 @@ ddk_headers(
         "drivers/thermal/thermal_core.h",
         "drivers/thermal/thermal_netlink.h",
         "drivers/ufs/core/ufshcd-crypto.h",
+        "drivers/ufs/core/ufshcd-priv.h",
         "drivers/ufs/host/ufshcd-pltfrm.h",
         "drivers/usb/dwc3/core.h",
         "sound/usb/card.h",
         "sound/usb/usbaudio.h",
         ":all_headers_allowlist_aarch64_globs",
         ":all_headers_allowlist_common_globs",
+        ":all_headers_allowlist_common_globs_oplus",
         ":xhci_headers",
     ],
     # The list of include directories where source files can #include headers
@@ -1144,7 +1169,7 @@ ddk_headers(
         "sound/usb",
         "include",
         "include/uapi",
-    ],
+    ] + linux_includes_oplus,
     visibility = ["//visibility:private"],
 )
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2020-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2025, Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <linux/kmemleak.h>
@@ -23,7 +23,9 @@ static int one_hundred = 100;
 static int one_thousand = 1000;
 static int one_thousand_twenty_four = 1024;
 static int two_thousand = 2000;
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
 static int max_nr_pipeline = MAX_NR_PIPELINE;
+#endif
 
 /*
  * CFS task prio range is [100 ... 139]
@@ -51,6 +53,11 @@ unsigned int sysctl_sched_wake_up_idle[2];
 unsigned int sysctl_input_boost_ms;
 unsigned int sysctl_input_boost_freq[WALT_NR_CPUS];
 unsigned int sysctl_sched_boost_on_input;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CEILING_FREE)
+unsigned int sysctl_ceiling_free_enable;
+unsigned int sysctl_cb_ceiling_free_enable = 1;
+unsigned int sysctl_omrg_ceiling_free_enable = 1;
+#endif
 unsigned int sysctl_sched_early_up[MAX_MARGIN_LEVELS];
 unsigned int sysctl_sched_early_down[MAX_MARGIN_LEVELS];
 
@@ -60,6 +67,9 @@ unsigned int __read_mostly sysctl_sched_group_downmigrate_pct;
 unsigned int __read_mostly sysctl_sched_group_upmigrate_pct;
 unsigned int __read_mostly sysctl_sched_window_stats_policy;
 unsigned int sysctl_sched_ravg_window_nr_ticks;
+#ifdef CONFIG_HMBIRD_SCHED
+unsigned int sysctl_sched_ravg_window_hmbird = 0;
+#endif
 unsigned int sysctl_sched_walt_rotate_big_tasks;
 unsigned int sysctl_sched_task_unfilter_period;
 unsigned int sysctl_walt_low_latency_task_threshold; /* disabled by default */
@@ -356,6 +366,42 @@ unlock:
 	mutex_unlock(&mutex);
 	return ret;
 }
+
+#ifdef CONFIG_HMBIRD_SCHED
+static int sched_ravg_window_hmbird_handler(struct ctl_table *table,
+				int write, void __user *buffer, size_t *lenp,
+				loff_t *ppos)
+{
+	int ret = -EPERM;
+	static DEFINE_MUTEX(mutex);
+	int val;
+
+	struct ctl_table tmp = {
+		.data	= &val,
+		.maxlen	= sizeof(val),
+		.mode	= table->mode,
+	};
+
+	mutex_lock(&mutex);
+
+	val = sysctl_sched_ravg_window_hmbird;
+	ret = proc_dointvec(&tmp, write, buffer, lenp, ppos);
+	if (ret || !write || (val == sysctl_sched_ravg_window_hmbird))
+		goto unlock;
+
+	sysctl_sched_ravg_window_hmbird = val;
+	if ((sysctl_sched_ravg_window_hmbird >= 4 && sysctl_sched_ravg_window_hmbird <= 32) ||
+		sysctl_sched_ravg_window_hmbird == 0) {
+		sched_window_nr_ticks_change();
+	} else {
+		pr_err("hmbird: sched_window_change failed\n");
+	}
+
+unlock:
+	mutex_unlock(&mutex);
+	return ret;
+}
+#endif
 
 static int sched_ravg_window_handler(struct ctl_table *table,
 				int write, void __user *buffer, size_t *lenp,
@@ -1058,6 +1104,24 @@ static int sched_sibling_cluster_handler(struct ctl_table *table, int write,
 	return ret;
 }
 
+static unsigned int sysctl_frame_rate;
+static int walt_frame_rate_handler(struct ctl_table *table, int write,
+				       void __user *buffer, size_t *lenp,
+				       loff_t *ppos)
+{
+	int ret = -EACCES;
+
+	ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);
+	if (!ret && write) {
+		if (sysctl_frame_rate > 0)
+			frame_size_ns = NSEC_PER_SEC / sysctl_frame_rate;
+		else
+			frame_size_ns = 0;
+	}
+
+	return ret;
+}
+
 static struct ctl_table cluster_01[] = {
 	{
 		.procname	= "load_sync_settings",
@@ -1345,6 +1409,35 @@ static struct ctl_table input_boost_sysctls[] = {
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= SYSCTL_INT_MAX,
 	},
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CEILING_FREE)
+	{
+		.procname	= "ceiling_free_enable",
+		.data		= &sysctl_ceiling_free_enable,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= SYSCTL_ZERO,
+		.extra2		= SYSCTL_ONE,
+	},
+	{
+		.procname	= "cb_ceiling_free_enable",
+		.data		= &sysctl_cb_ceiling_free_enable,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= SYSCTL_ZERO,
+		.extra2		= SYSCTL_ONE,
+	},
+	{
+		.procname	= "omrg_ceiling_free_enable",
+		.data		= &sysctl_omrg_ceiling_free_enable,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= proc_dointvec_minmax,
+		.extra1		= SYSCTL_ZERO,
+		.extra2		= SYSCTL_ONE,
+	},
+#endif
 };
 
 static struct ctl_table walt_table[] = {
@@ -1547,6 +1640,15 @@ static struct ctl_table walt_table[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_ravg_window_handler,
 	},
+#ifdef CONFIG_HMBIRD_SCHED
+	{
+		.procname	= "sched_ravg_window_hmbird",
+		.data		= &sysctl_sched_ravg_window_hmbird,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= sched_ravg_window_hmbird_handler,
+	},
+#endif
 	{
 		.procname	= "sched_upmigrate",
 		.data		= &sysctl_sched_capacity_margin_up_pct,
@@ -1711,6 +1813,7 @@ static struct ctl_table walt_table[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_task_handler,
 	},
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
 	{
 		.procname	= "sched_pipeline",
 		.data		= (int *) PIPELINE,
@@ -1718,6 +1821,7 @@ static struct ctl_table walt_table[] = {
 		.mode		= 0644,
 		.proc_handler	= sched_task_handler,
 	},
+#endif
 	{
 		.procname	= "task_load_boost",
 		.data		= (int *) LOAD_BOOST,
@@ -1831,6 +1935,7 @@ static struct ctl_table walt_table[] = {
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= &one_thousand_twenty_four,
 	},
+#if !IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
 	{
 		.procname	= "sched_heavy_nr",
 		.data		= &sysctl_sched_heavy_nr,
@@ -1840,6 +1945,7 @@ static struct ctl_table walt_table[] = {
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= &max_nr_pipeline,
 	},
+#endif
 	{
 		.procname	= "sched_sbt_enable",
 		.data		= &sysctl_sched_sbt_enable,
@@ -2019,6 +2125,15 @@ static struct ctl_table walt_table[] = {
 		.proc_handler	= proc_dointvec_minmax,
 		.extra1		= SYSCTL_ZERO,
 		.extra2		= SYSCTL_ONE,
+	},
+	{
+		.procname	= "sched_frame_rate",
+		.data		= &sysctl_frame_rate,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= walt_frame_rate_handler,
+		.extra1		= SYSCTL_ZERO,
+		.extra2		= SYSCTL_INT_MAX,
 	},
 	{ }
 };
