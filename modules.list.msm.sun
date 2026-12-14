@@ -127,7 +127,6 @@ bootloader_log.ko
 tango32.ko
 oplus_charger_present.ko
 bcl_pmic5.ko
-sched-penalty.ko
 qcom-cpufreq-hw.ko
 nvmem_qfprom.ko
 qfprom-sys.ko

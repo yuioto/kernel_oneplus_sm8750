@@ -9,16 +9,6 @@
 #include <walt.h>
 #include "trace.h"
 
-#ifdef CONFIG_OPLUS_ADD_CORE_CTRL_MASK
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-#include <../kernel/oplus_cpu/sched/frame_boost/frame_group.h>
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
-#include <../kernel/oplus_cpu/sched/sched_assist/sa_fair.h>
-#endif
-#endif /* CONFIG_OPLUS_ADD_CORE_CTRL_MASK */
-
 #ifdef CONFIG_HOTPLUG_CPU
 
 enum pause_type {
@@ -120,6 +110,7 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 	/* note the clock update in orf */
 	orf.clock_update_flags |= RQCF_UPDATED;
 #endif
+
 	for (;;) {
 		/*
 		 * There's this thread running, bail when that's the only
@@ -396,26 +387,13 @@ static void update_clients(struct cpumask *cpus, bool halt, enum pause_client cl
 {
 	int cpu;
 	struct halt_cpu_state *halt_cpu_state;
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-	int *pause_client_state;
-#endif
 
 	for_each_cpu(cpu, cpus) {
 		halt_cpu_state = per_cpu_ptr(&halt_state, cpu);
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-		pause_client_state = per_cpu_ptr(oplus_cur_pause_client, cpu);
-#endif
-		if (halt) {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-			pause_client_state[type] |= client;
-#endif
+		if (halt)
 			halt_cpu_state->client_vote_mask[type] |=  client;
-		} else {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-			pause_client_state[type] &= ~client;
-#endif
+		else
 			halt_cpu_state->client_vote_mask[type] &= ~client;
-		}
 	}
 }
 
@@ -458,13 +436,6 @@ static int walt_halt_cpus(struct cpumask *cpus, enum pause_client client, enum p
 			 cpumask_pr_args(&requested_cpus));
 	else
 		update_clients(&requested_cpus, true, client, type);
-
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-	cpumask_copy(&cur_cpus_halt_mask, cpu_halt_mask);
-	cpumask_copy(&cur_cpus_phalt_mask, cpu_partial_halt_mask);
-	sa_corectl_systrace_c();
-#endif
-
 unlock:
 	raw_spin_unlock_irqrestore(&halt_lock, flags);
 
@@ -510,11 +481,6 @@ static int walt_start_cpus(struct cpumask *cpus, enum pause_client client, enum 
 		update_clients(&requested_cpus, true, client, type);
 	}
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-	cpumask_copy(&cur_cpus_halt_mask, cpu_halt_mask);
-	cpumask_copy(&cur_cpus_phalt_mask, cpu_partial_halt_mask);
-	sa_corectl_systrace_c();
-#endif
 	raw_spin_unlock_irqrestore(&halt_lock, flags);
 
 	return ret;
@@ -742,15 +708,6 @@ void walt_halt_init(void)
 	}
 
 	sched_setscheduler_nocheck(walt_drain_thread, SCHED_FIFO, &param);
-
-#ifdef CONFIG_OPLUS_ADD_CORE_CTRL_MASK
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-	init_fbg_halt_mask(&__cpu_halt_mask);
-#endif
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-	init_ux_halt_mask(&__cpu_halt_mask);
-#endif
-#endif /* CONFIG_OPLUS_ADD_CORE_CTRL_MASK */
 
 	register_trace_android_rvh_get_nohz_timer_target(android_rvh_get_nohz_timer_target, NULL);
 	register_trace_android_rvh_set_cpus_allowed_by_task(

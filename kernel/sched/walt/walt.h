@@ -23,21 +23,6 @@
 
 #define MSEC_TO_NSEC (1000 * 1000)
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-#include "../../oplus_cpu/sched/sched_assist/sa_fair.h"
-#endif
-
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-#include "../kernel/oplus_cpu/sched/frame_boost/frame_group.h"
-#endif
-
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CPU_CLOSE_LOOP)
-extern void walt_cl_update_util_ops(
-	unsigned long (*)(int cpu, unsigned long orig, bool ed_active),
-	unsigned long (*)(int cpu, unsigned long orig, bool ed_active));
-extern void walt_trig_cpufreq_update(int cpu);
-#endif
-
 #ifdef CONFIG_HZ_300
 /*
  * Tick interval becomes to 3333333 due to
@@ -269,7 +254,6 @@ struct walt_rq {
 	u64			old_estimated_time;
 	u64			curr_runnable_sum;
 	u64			prev_runnable_sum;
-
 	u64			nt_curr_runnable_sum;
 	u64			nt_prev_runnable_sum;
 	struct group_cpu_time	grp_time;
@@ -398,11 +382,6 @@ extern enum sched_boost_policy boost_policy;
 extern unsigned int sysctl_input_boost_ms;
 extern unsigned int sysctl_input_boost_freq[WALT_NR_CPUS];
 extern unsigned int sysctl_sched_boost_on_input;
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CEILING_FREE)
-extern unsigned int sysctl_ceiling_free_enable;
-extern unsigned int sysctl_cb_ceiling_free_enable;
-extern unsigned int sysctl_omrg_ceiling_free_enable;
-#endif
 extern unsigned int sysctl_sched_user_hint;
 extern unsigned int sysctl_sched_conservative_pl;
 extern unsigned int sysctl_sched_hyst_min_coloc_ns;
@@ -483,9 +462,6 @@ extern unsigned int __read_mostly sysctl_sched_group_downmigrate_pct;
 extern unsigned int __read_mostly sysctl_sched_group_upmigrate_pct;
 extern unsigned int __read_mostly sysctl_sched_window_stats_policy;
 extern unsigned int sysctl_sched_ravg_window_nr_ticks;
-#ifdef CONFIG_HMBIRD_SCHED
-extern unsigned int sysctl_sched_ravg_window_hmbird;
-#endif
 extern unsigned int sysctl_sched_walt_rotate_big_tasks;
 extern unsigned int sysctl_sched_task_unfilter_period;
 extern unsigned int sysctl_walt_low_latency_task_threshold; /* disabled by default */
@@ -1294,16 +1270,6 @@ static inline bool is_state1(void)
 /* determine if this task should be allowed to use a partially halted cpu */
 static inline bool task_reject_partialhalt_cpu(struct task_struct *p, int cpu)
 {
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
-	if (should_ux_task_skip_cpu(p, cpu))
-		return true;
-#endif
-
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
-	if (fbg_skip_migration(p, task_cpu(p), cpu))
-		return true;
-#endif
-
 	if (p->prio < MAX_RT_PRIO)
 		return false;
 
@@ -1574,7 +1540,6 @@ extern bool move_storage_load(struct rq *rq);
 #define FRAME90_WINDOW_NSEC			11111111
 #define FRAME60_WINDOW_NSEC			16666667
 
-extern u64 frame_size_ns;
 extern u8 contiguous_yielding_windows;
 #define NUM_PIPELINE_BUSY_THRES 3
 extern unsigned int sysctl_sched_lrpb_active_ms[NUM_PIPELINE_BUSY_THRES];
