@@ -460,7 +460,7 @@ config QCOM_SMP2P_SLEEPSTATE
 
 config OPLUS_SENSOR_WAKEUP_TRACE
 	tristate "SMP2P Sensor wakeup trace"
-	default m
+	default n
 	depends on QCOM_SMP2P
 	help
 	  When this option is enabled, the time and type of sensor

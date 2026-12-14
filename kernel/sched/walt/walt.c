@@ -3825,7 +3825,7 @@ static void android_rvh_cpu_cgroup_online(void *unused, struct cgroup_subsys_sta
 
 	walt_update_tg_pointer(css);
 
-#ifdef CONFIG_OPLUS_SCHED_GROUP_OPT
+#if defined(CONFIG_OPLUS_SCHED_GROUP_OPT) && IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 	oplus_update_tg_map(css, false);
 #endif
 }

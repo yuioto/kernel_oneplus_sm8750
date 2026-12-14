@@ -99,9 +99,11 @@ static struct md_suspend_context_data md_suspend_context;
 
 static bool is_vmap_stack __read_mostly;
 
+#ifdef CONFIG_QCOM_DYN_MINIDUMP_STACK
 /* #ifdef OPLUS_FEATURE_DFR */
 static bool md_stack_inited = false;
 /* #endif */
+#endif
 
 #ifdef CONFIG_QCOM_MINIDUMP_FTRACE
 #include <trace/hooks/ftrace_dump.h>
@@ -1558,6 +1560,7 @@ static void register_pstore_info(void)
 }
 #endif
 
+#ifdef CONFIG_QCOM_DYN_MINIDUMP_STACK
 int clear_md_region(int regno,struct md_region *ksp_entry)
 {
         unsigned long tmpbuf;
@@ -1688,10 +1691,11 @@ static ssize_t current_stack_show(struct file *file, char __user *buf,
      };
 #endif
 /* #endif */
+#endif /* CONFIG_QCOM_DYN_MINIDUMP_STACK */
 
 int msm_minidump_log_init(void)
 {
-
+#ifdef CONFIG_QCOM_DYN_MINIDUMP_STACK
 	/* #ifdef OPLUS_FEATURE_DFR */
 	struct proc_dir_entry *pe;
 	pr_info("msm_minidump_log_init\n");
@@ -1701,6 +1705,7 @@ int msm_minidump_log_init(void)
 	return -ENOMEM;
 	}
 	/* #endif */
+#endif
 
 	register_kernel_sections();
 	is_vmap_stack = IS_ENABLED(CONFIG_VMAP_STACK);

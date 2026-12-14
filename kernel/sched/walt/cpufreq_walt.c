@@ -588,6 +588,7 @@ void walt_trig_cpufreq_update(int cpu)
 EXPORT_SYMBOL_GPL(walt_trig_cpufreq_update);
 #endif
 
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_FRAME_BOOST)
 static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 {
 	struct rq *rq = cpu_rq(wg_cpu->cpu);
@@ -602,6 +603,7 @@ static unsigned long waltgov_get_util(struct waltgov_cpu *wg_cpu)
 
 	return uclamp_rq_util_with(rq, util, NULL);
 }
+#endif
 
 #define NL_RATIO 75
 #define DEFAULT_HISPEED_LOAD 90

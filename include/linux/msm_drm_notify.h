@@ -12,9 +12,7 @@
 /* A hardware display blank early change occurred */
 #define MSM_DRM_EARLY_EVENT_BLANK		0x02
 
-#ifdef OPLUS_FEATURE_TP_BASIC
 #define MSM_DRM_EVENT_FOR_TOUCH 0x03
-#endif /* OPLUS_FEATURE_TP_BASIC */
 
 /* event for onscreenfingerprint scene */
 #define MSM_DRM_ONSCREENFINGERPRINT_EVENT	0x10

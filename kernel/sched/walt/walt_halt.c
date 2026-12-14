@@ -125,14 +125,10 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		 * There's this thread running, bail when that's the only
 		 * remaining thread:
 		 */
-		/* When ext enabled, tasks may exist in gloal rq */
-		/*if (rq->nr_running == 1)
+		if (rq->nr_running == 1)
 			break;
-		*/
 
 		next = pick_migrate_task(rq);
-		if (next == rq->idle)
-			break;
 
 		/*
 		 * Argh ... no iterator for tasks, we need to remove the
@@ -400,16 +396,24 @@ static void update_clients(struct cpumask *cpus, bool halt, enum pause_client cl
 {
 	int cpu;
 	struct halt_cpu_state *halt_cpu_state;
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 	int *pause_client_state;
+#endif
 
 	for_each_cpu(cpu, cpus) {
 		halt_cpu_state = per_cpu_ptr(&halt_state, cpu);
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 		pause_client_state = per_cpu_ptr(oplus_cur_pause_client, cpu);
+#endif
 		if (halt) {
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 			pause_client_state[type] |= client;
+#endif
 			halt_cpu_state->client_vote_mask[type] |=  client;
-		}else {
+		} else {
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 			pause_client_state[type] &= ~client;
+#endif
 			halt_cpu_state->client_vote_mask[type] &= ~client;
 		}
 	}
@@ -455,9 +459,11 @@ static int walt_halt_cpus(struct cpumask *cpus, enum pause_client client, enum p
 	else
 		update_clients(&requested_cpus, true, client, type);
 
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 	cpumask_copy(&cur_cpus_halt_mask, cpu_halt_mask);
 	cpumask_copy(&cur_cpus_phalt_mask, cpu_partial_halt_mask);
 	sa_corectl_systrace_c();
+#endif
 
 unlock:
 	raw_spin_unlock_irqrestore(&halt_lock, flags);
@@ -504,9 +510,11 @@ static int walt_start_cpus(struct cpumask *cpus, enum pause_client client, enum 
 		update_clients(&requested_cpus, true, client, type);
 	}
 
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
 	cpumask_copy(&cur_cpus_halt_mask, cpu_halt_mask);
 	cpumask_copy(&cur_cpus_phalt_mask, cpu_partial_halt_mask);
 	sa_corectl_systrace_c();
+#endif
 	raw_spin_unlock_irqrestore(&halt_lock, flags);
 
 	return ret;
